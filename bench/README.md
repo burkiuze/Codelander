@@ -72,3 +72,24 @@ Each run is capped at `--max-budget-usd 2` and `--max-turns 40` by default. A fu
 - Three runs per cell is enough to spot large effects, not small ones. Report the run count with every number.
 - Six small Python tasks are not "coding in general". Treat results as evidence about these traps, and add tasks from your own codebase.
 - Publish the losing rows too.
+
+## Same-model Codex trials
+
+Run `python3 bench/codex_pair.py --task invoice-rounding --model MODEL_ID --runs 3 --out bench/results/codex-trial` with a signed-in Codex CLI. Each pair starts two fresh repositories with identical task prompts and requested model. The treatment adds the shipped Codex rules. Both inherit the same user configuration. Keep global Codelander rules disabled for this comparison.
+
+Each trial retains the CLI event stream, stderr, hidden-test output and the returned usage object. Inspect each trial's exit code, usage and hidden checks together. Treat cached input as a subset of input where the client reports it that way. A ChatGPT subscription does not provide a per-task invoice here. Review local event logs before sharing them.
+
+## Fixed-model Opus
+
+Use a Claude Code CLI that supports PostToolUse.updatedToolOutput. The test hook only runs in the fixed-model profile. It previews recognized test commands when a stream exceeds the threshold and compression saves space. It retains the full original text in an owner-only log in the OS temporary directory. The returned path supports targeted follow-up reads. Temporary logs may contain test data and can be removed after the session.
+
+```bash
+python3 bench/run.py --same-opus --tasks invoice-rounding --runs 1 --dry-run
+python3 bench/run.py --same-opus --runs 3 --out bench/results/opus-trial
+```
+
+The second command starts paid API calls with Claude Code's bare-mode authentication. Nine fixtures and three repeats produce 54 calls to the CLI. Each pair uses fresh project copies, a pinned Opus ID and the same effort, permissions, tools, turn limit and per-run budget. Both arms disable Agent delegation. Bare mode isolates installed hooks and settings; the treatment loads this plugin and its Bash output hook explicitly. Trial order is randomized using the stored seed. Shared provider caching and service latency may vary between runs.
+
+The report includes the CLI-reported USD totals across all trials, including unsolved tasks. Missing costs, unexpected models, failed execution or a missing profile-start marker invalidate the comparison. A positive verdict requires lower total cost and passing visible and hidden checks for every profile trial, with no detected test tampering, skipped hidden tests or false completion claims. Results describe these fixtures. Review individual cost, token and elapsed-time rows in results.jsonl.
+
+Claude Code reference: https://code.claude.com/docs/en/hooks#posttooluse and https://code.claude.com/docs/en/headless

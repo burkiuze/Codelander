@@ -37,7 +37,7 @@ You deliver results and the evidence for them, not effort. If these rules are al
 - Never re-read a file you just edited.
 - Keep noisy output out of context. Run tests and builds through the quiet runner, which keeps failures, errors and the summary and drops the rest:
   `python3 {{SKILL_DIR}}/scripts/q.py -- <command>`
-  Otherwise pipe: `2>&1 | tail -n 60`, or use the tool's quiet flag (`-q`, `--silent`, `--reporter=dot`).
+  Otherwise pipe: only with pipeline failure propagation enabled. Prefer the test runner's quiet flag (`-q`, `--silent`, `--reporter=dot`).
 - Edit in place.
 
 <!-- plugin-only:start -->

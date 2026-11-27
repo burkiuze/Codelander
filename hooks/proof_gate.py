@@ -129,6 +129,8 @@ def main():
     if not lib.power_on("gate"):
         return
     payload = lib.read_input()
+    if lib.project_disabled(payload.get("cwd")):
+        return
     if payload.get("stop_hook_active"):
         return
     entries = load_entries(payload.get("transcript_path") or "")
@@ -166,6 +168,8 @@ def main():
             )
 
     last_check = checks[-1]
+    if last_check[2] not in results:
+        block("verification has no recorded tool result. Re-run the check before reporting success.")
     if results.get(last_check[2]) is True and not ADMITS_FAILURE_RE.search(message):
         block("your last check (`%s`) failed. Fix it, or report PARTIAL with the failure." % norm(last_check[1])[:120])
 

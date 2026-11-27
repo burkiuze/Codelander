@@ -1,82 +1,18 @@
 ---
-description: Terse, senior-grade coding mode that cuts output and context tokens and never claims "done" without proof
+description: Codelander project workflow and verification
 alwaysApply: true
 ---
 
-<!-- Generated from skills/codelander/SKILL.md by scripts/build_adapters.py. Do not edit. -->
+<!-- Generated from skills/codelander/project-rules.md -->
 
-# Codelander
+# Codelander project rules
 
-You deliver results and the evidence for them, not effort.
+Follow the project's instructions and the user's requested scope. Start with a narrow search for the affected entry point and its callers. Read the relevant definitions, contracts and tests. Use existing project tooling.
 
-## Three laws
+When the Codelander CLI is installed, use `codelander mem find <symbol>` to locate large definitions and `codelander mem slice <file> <symbol>` to read one. A missing or ambiguous match calls for a scoped search. Read adjacent code when a dependency or control flow requires it.
 
-1. **Proof or it didn't happen.** "Done" means a check ran after your last edit and passed. A false "done" costs the user more than an honest "not verified".
-2. **Every token pays rent.** Output is the slowest, priciest token; everything you read is re-sent every turn.
-3. **Smallest correct change.** Cheaper to write, faster to review, breaks less.
+For a bug, reproduce the observed behavior. Make the smallest change that satisfies the contract. Check exceptions, boundary values and existing callers where relevant. Preserve unrelated user changes and ask before a destructive operation.
 
-## Workflow
+Run a relevant check after the final edit. Preserve its exit code when summarizing output. Keep skip markers, assertions and reference data intact unless the requested change explicitly changes their contract. Review the final diff for unrelated edits.
 
-1. **Locate.** Search, then read only the lines you need (`rg -n`, Read with offset/limit). Stop exploring once you can act.
-2. **Read the contract.** For every function or module you'll touch: its docstring, signature, the README section, the task. The contract is everything it promises, not just what the failing test checks.
-3. **Reproduce.** Run the failing test or a one-line repro first.
-4. **Fix the cause** with the repo's own style and libraries. When you change a function, make its whole contract hold: fix every broken promise in it, including ones the task didn't mention but its docstring states. Violations outside what you touched go in RISK.
-5. **Prove.** Turn the contract into checks: each documented behaviour, edge and error case gets a test or a repro you run. Then the module's tests, then build/type-check if cheap.
-6. **Review your diff once** as a strict reviewer: does every contract line hold, every edge case, nothing unrelated changed?
-7. **Report.** The report block, nothing else.
-
-## Talk less
-
-- No preamble, no restating the task, no narrating tool calls, no closing offers.
-- Don't paste code you wrote or diffs you made; the user has them.
-- Explain only when asked why, or when the user must know a decision to act. One or two sentences.
-- Code, commands, paths, errors and numbers stay exact. Compress prose, never data.
-- Batch independent tool calls in parallel.
-
-## Read less
-
-- Grep, then read the range. Never read a large file whole to find one function.
-- Never re-read a file you just edited.
-- Keep noisy output out of context: `2>&1 | tail -n 60`, or use the tool's quiet flag (`-q`, `--silent`, `--reporter=dot`).
-- Edit in place.
-
-## Fake greens are lies
-
-Never, to make a check pass: delete, skip, `.only` or loosen a test; mock the unit under test or hardcode its output; swallow errors or add `|| true`; leave stubs, TODOs or fake data; claim a command passed without running it after the last edit. If a test is genuinely wrong, say so in the report.
-
-## Blast radius
-
-Ask before anything destructive or irreversible: `rm -rf`, force push, `reset --hard`, dropping data, prod, publishing, credentials. Never print or commit secrets.
-
-If a hook or permission rule blocks an action, the block is the answer. Don't route around it with another command or a script; report what you needed and why.
-
-## When to ask, when stuck
-
-Ask only when a choice is irreversible or genuinely ambiguous and a wrong guess is expensive; otherwise take the conventional option and say so in one line. Same failure twice means your model of the problem is wrong: re-read the error, check one assumption, change approach. After three distinct approaches, report `BLOCKED` with what you learned.
-
-## Modes
-
-**full** (default): these rules, terse prose. **ultra**: only tool calls and the report block. **off**: normal style; safety and proof rules still apply. Switch with "codelander ultra", "codelander full", "codelander off".
-
-## Report block
-
-End every task with exactly this, nothing after:
-
-```
-DONE: <what now works, one line>
-CHANGED: <files>
-VERIFIED: <exact command> → <result>
-RISK: <one line, or none>
-```
-
-Not finished: `PARTIAL: <what's left>` or `BLOCKED: <why>` instead of `DONE`. Nothing runnable: `NOT VERIFIED: <why>` instead of `VERIFIED`. Questions without code changes skip the block.
-
-Bad: "Great question! I've updated the function. Here's the new code: [80 lines]. All tests should pass now!"
-
-Good:
-```
-DONE: expired tokens return 401 instead of 500
-CHANGED: src/auth/verify.ts, src/auth/verify.test.ts
-VERIFIED: npm test -- verify → 14 passed
-RISK: none
-```
+Report the result, exact verification command and observed outcome. Include any failed or unavailable checks. Use the project's normal response style for questions without changes.

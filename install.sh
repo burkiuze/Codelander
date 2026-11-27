@@ -3,7 +3,7 @@
 #
 #   ./install.sh claude            Claude Code plugin (rules, memory, guard, proof gate)
 #   ./install.sh skill             Claude Code skill only, no hooks
-#   ./install.sh codex             append the rules to ~/.codex/AGENTS.md
+#   ./install.sh codex [DIR]       append rules to DIR/AGENTS.md (default ~/.codex)
 #   ./install.sh agents [DIR]      append the rules to DIR/AGENTS.md (default: current dir)
 #   ./install.sh cursor [DIR]      add a Cursor rule to DIR/.cursor/rules (default: current dir)
 #   ./install.sh cli               put the `codelander` command in ~/.local/bin
@@ -31,7 +31,7 @@ need_python() {
 
 # Replace (or remove) the Codelander block in a markdown file, keeping everything else.
 upsert_block() {
-  local file="$1" src="$2"
+  local file="$1" adapter="${2:-adapters/AGENTS.md}" src="$2"
   mkdir -p "$(dirname "$file")"
   touch "$file"
   python3 - "$file" "$src" "$START" "$END" "$UNINSTALL" <<'PY'
@@ -71,14 +71,21 @@ install_skill() {
 
 install_agents_file() {
   need_python
-  local file="$1"
-  upsert_block "$file" "$REPO/adapters/AGENTS.md"
+  local file="$1" adapter="${2:-adapters/AGENTS.md}"
+  upsert_block "$file" "$REPO/$adapter"
   if [[ $UNINSTALL == 1 ]]; then say "Removed Codelander rules from $file"; else say "Codelander rules added to $file"; fi
 }
 
 install_cursor() {
   local dir="${DIR_ARG:-$PWD}/.cursor/rules"
-  if [[ $UNINSTALL == 1 ]]; then rm -f "$dir/codelander.mdc"; say "Removed $dir/codelander.mdc"; return; fi
+  local rule="$dir/codelander.mdc" source="$REPO/adapters/cursor/codelander.mdc"
+  if [[ -e "$rule" ]] && ! cmp -s "$source" "$rule"; then
+    # Recognize the previous shipped rule by its complete content hash.
+    local digest
+    digest=$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$rule")
+    [[ "$digest" == "ee504e6082a3c7acfe803459f838ee44da6e6cb1110541ffbd95b16559b2f10c" ]] || die "Existing Cursor rule differs from the bundled version: $rule. Back it up or merge it manually."
+  fi
+  if [[ $UNINSTALL == 1 ]]; then rm -f "$rule"; say "Removed $rule"; return; fi
   mkdir -p "$dir"
   cp "$REPO/adapters/cursor/codelander.mdc" "$dir/codelander.mdc"
   say "Cursor rule installed: $dir/codelander.mdc"
@@ -98,7 +105,7 @@ install_cli() {
 case "$TARGET" in
   claude) install_claude ;;
   skill) install_skill ;;
-  codex) install_agents_file "$HOME/.codex/AGENTS.md" ;;
+  codex) install_agents_file "${DIR_ARG:-$HOME/.codex}/AGENTS.md" adapters/codex/AGENTS.md ;;
   agents) install_agents_file "${DIR_ARG:-$PWD}/AGENTS.md" ;;
   cursor) install_cursor ;;
   cli) install_cli ;;

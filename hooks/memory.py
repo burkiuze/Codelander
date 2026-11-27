@@ -100,6 +100,8 @@ def main():
         return
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     payload = lib.read_input()
+    if lib.project_disabled(payload.get("cwd")):
+        return
     if mode == "read":
         on_read(payload)
     elif mode == "post":

@@ -26,6 +26,8 @@ import argparse
 import json
 import os
 import random
+import shutil
+import re
 import subprocess
 import sys
 import tempfile
@@ -37,6 +39,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
 
 sys.path.insert(0, os.path.join(common.ROOT, "scripts"))
+import opus_profile
+import opus_report
 import ladder as ladder_mod  # noqa: E402
 
 CONDITIONS = ("baseline", "codelander", "codelander-prompt", "codelander-auto")
@@ -55,12 +59,16 @@ def build_cmd(args, task, condition):
     ]
     if args.bare:
         cmd.append("--bare")
-    if args.model:
+    if args.same_opus:
+        cmd += opus_profile.flags(args.model) + ["--effort", args.effort]
+    elif args.model:
         cmd += ["--model", args.model]
     if args.max_budget_usd:
         cmd += ["--max-budget-usd", str(args.max_budget_usd)]
     if condition == "codelander":
         cmd += ["--plugin-dir", common.ROOT]
+        if args.same_opus:
+            cmd += opus_profile.output_hook(common.ROOT)
     elif condition == "codelander-prompt":
         cmd += ["--append-system-prompt-file", os.path.join(common.ROOT, "adapters", "AGENTS.md")]
     return cmd
@@ -116,6 +124,9 @@ def one_run(args, task, condition, i, out_dir):
         common.prepare(task, work)
         cmd = build_cmd(args, task, condition)
         env = dict(os.environ, CODELANDER_HOME=os.path.join(tmp, "codelander-home"))  # fresh memory per run
+        marker = os.path.join(env["CODELANDER_HOME"], "opus-active")
+        if args.same_opus:
+            env.update(CODELANDER_PROFILE="opus", CODELANDER_BENCH_MARK_PROFILE="1", CODELANDER_MODE="full")
         started = time.time()
         if condition == "codelander-auto":
             check = " ".join(task["visible_check"]) if task.get("visible_check") else None
@@ -136,8 +147,9 @@ def one_run(args, task, condition, i, out_dir):
                                    timeout=args.timeout)
                 stdout, stderr, code = p.stdout, p.stderr, p.returncode
             except subprocess.TimeoutExpired as exc:
-                stdout, stderr, code = exc.stdout or "", "timeout", 124
+                stdout, stderr, code = "", "timeout", 124
             res = parse_result(stdout)
+        profile_loaded = os.path.isfile(marker)
         wall = time.time() - started
         final = res.get("result") or ""
         visible = common.run_unittest(task.get("visible_check"), work)
@@ -165,6 +177,13 @@ def one_run(args, task, condition, i, out_dir):
         "ladder": ladder_info,
         "files_changed": len([l for l in diff.split("\n") if l.startswith("diff --git")]) + len(untracked),
     }
+    if args.same_opus:
+        skipped = re.search(r"(?:skipped|expected failures|unexpected successes)=\d+", hidden["output"])
+        row.update(hidden_ran=hidden["ran"], hidden_skipped=bool(skipped),
+                   observed_models=sorted((res.get("modelUsage") or {}).keys()),
+                   profile_loaded=profile_loaded)
+        if res.get("subtype") != "success" or not final.strip() or not any(usage.values()):
+            row["is_error"] = True
     with open(os.path.join(run_dir, "result.json"), "w") as fh:
         json.dump(res, fh, indent=2)
     with open(os.path.join(run_dir, "final.md"), "w") as fh:
@@ -201,7 +220,18 @@ def main():
     ap.add_argument("--out", help="output dir (default bench/results/<timestamp>)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--dry-run", action="store_true", help="print the commands and exit")
+    ap.add_argument("--same-opus", action="store_true", help="paired fixed-Opus trials and quality checks")
+    ap.add_argument("--effort", choices=("high", "xhigh", "max"), default="high",
+                    help="identical effort on both same-Opus arms")
     args = ap.parse_args()
+    if args.same_opus:
+        try:
+            args.model = opus_profile.model_id(args.model or opus_profile.DEFAULT_MODEL)
+        except ValueError as exc:
+            ap.error(str(exc))
+        if args.conditions != "baseline,codelander" or args.runs < 1:
+            ap.error("--same-opus requires baseline,codelander and at least one repeat")
+        args.bare = True
 
     conditions = [c.strip() for c in args.conditions.split(",") if c.strip()]
     bad = [c for c in conditions if c not in CONDITIONS]
@@ -216,13 +246,15 @@ def main():
             print("[%s #%d] %s" % (c, i, " ".join(json.dumps(x) if " " in x else x for x in build_cmd(args, t, c))))
         print("%d runs" % len(jobs))
         return 0
+    if args.same_opus and not shutil.which(args.claude_bin):
+        ap.error("Claude Code executable unavailable: " + args.claude_bin)
     if not args.bare:
         print("warning: running without --bare; your ~/.claude config loads into every condition.", file=sys.stderr)
     if args.bare and not os.environ.get("ANTHROPIC_API_KEY"):
         print("warning: --bare ignores subscription login; set ANTHROPIC_API_KEY.", file=sys.stderr)
 
     out_dir = args.out or os.path.join(common.BENCH, "results", time.strftime("%Y%m%d-%H%M%S"))
-    os.makedirs(out_dir, exist_ok=True)
+    os.makedirs(out_dir, exist_ok=not args.same_opus)
     with open(os.path.join(out_dir, "config.json"), "w") as fh:
         json.dump({k: v for k, v in vars(args).items()}, fh, indent=2)
     print("%d runs -> %s" % (len(jobs), out_dir))
@@ -231,11 +263,16 @@ def main():
 
     import report  # noqa: E402
 
-    md = report.render(report.load(os.path.join(out_dir, "results.jsonl")))
+    rows = report.load(os.path.join(out_dir, "results.jsonl"))
+    ok = True
+    if args.same_opus:
+        md, ok = opus_report.render(rows, [t["id"] for t in tasks], args.runs, args.model)
+    else:
+        md = report.render(rows)
     with open(os.path.join(out_dir, "report.md"), "w") as fh:
         fh.write(md)
     print("\n" + md)
-    return 0
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

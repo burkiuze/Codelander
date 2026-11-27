@@ -40,6 +40,21 @@ def memory_text(cwd):
 
 
 def rules_text(mode, memory=""):
+    if os.environ.get("CODELANDER_PROFILE") == "opus":
+        with open(os.path.join(SKILL_DIR, "opus.md"), encoding="utf-8") as fh:
+            rules = fh.read().strip()
+        if mode == "ultra":
+            rules += "\nOnly tool calls and the final report."
+        if memory:
+            import shlex
+            reader = shlex.quote(os.path.join(SKILL_DIR, "scripts", "mem.py"))
+            rules += "\nSymbol reader: python3 %s slice <file> <symbol>\n%s" % (reader, memory)
+        if os.environ.get("CODELANDER_BENCH_MARK_PROFILE") == "1" and os.environ.get("CODELANDER_HOME"):
+            marker_dir = os.environ["CODELANDER_HOME"]
+            os.makedirs(marker_dir, exist_ok=True)
+            with open(os.path.join(marker_dir, "opus-active"), "w") as marker:
+                marker.write("1")
+        return rules[:MAX_CHARS]
     with open(os.path.join(SKILL_DIR, "SKILL.md"), "r", encoding="utf-8") as fh:
         text = fh.read()
     text = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.DOTALL).strip()
@@ -60,7 +75,7 @@ def rules_text(mode, memory=""):
 def main():
     payload = lib.read_input()
     cwd = payload.get("cwd") or os.getcwd()
-    if os.path.exists(os.path.join(cwd, ".codelander-off")):
+    if lib.project_disabled(cwd):
         return
     mode = lib.style_mode()
     try:

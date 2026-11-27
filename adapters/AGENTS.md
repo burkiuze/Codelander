@@ -32,7 +32,7 @@ You deliver results and the evidence for them, not effort.
 
 - Grep, then read the range. Never read a large file whole to find one function.
 - Never re-read a file you just edited.
-- Keep noisy output out of context: `2>&1 | tail -n 60`, or use the tool's quiet flag (`-q`, `--silent`, `--reporter=dot`).
+- Keep noisy output out of context: only with pipeline failure propagation enabled. Prefer the test runner's quiet flag (`-q`, `--silent`, `--reporter=dot`).
 - Edit in place.
 
 ## Fake greens are lies

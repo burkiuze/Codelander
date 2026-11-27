@@ -24,6 +24,17 @@ def read_input():
         return {}
 
 
+def project_disabled(cwd):
+    directory = os.path.realpath(cwd or os.getcwd())
+    while True:
+        if os.path.isfile(os.path.join(directory, ".codelander-off")):
+            return True
+        parent = os.path.dirname(directory)
+        if parent == directory or os.path.exists(os.path.join(directory, ".git")):
+            return False
+        directory = parent
+
+
 def emit(obj):
     sys.stdout.write(json.dumps(obj))
     sys.stdout.write("\n")

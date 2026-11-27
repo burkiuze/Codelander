@@ -1,0 +1,15 @@
+{
+  "task": "big-file-fee-bug",
+  "python": "3.12.14",
+  "symbol": "apply_fee",
+  "location": "legacy/rates.py:762-770",
+  "source_bytes": 48530,
+  "slice_bytes_including_header": 406,
+  "source_sha256": "46f902d9bdd0120086a02249bfddcf880b0a9816e944aa993fed95e464577398",
+  "slice_sha256": "482478b968277eec50c72aaf1ebd9b1dee5b12251e243df2ee789b50a69cd2dc",
+  "test_output_bytes": 11056,
+  "quiet_output_bytes_including_header": 1192,
+  "original_exit": 1,
+  "quiet_exit": 1,
+  "failure_summary_preserved": true
+}

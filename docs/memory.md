@@ -84,3 +84,7 @@ mem.py forget --yes            # delete this project's memory
 | `CODELANDER_READ_GATE_LINES=600` | Gate only files of at least 600 lines (default 300, minimum 50) |
 | `CODELANDER_MEM_MAX_FILES=20000` | Index more files (default 8000) |
 | `.codelander-off` file in the project root | Codelander off for that project |
+
+## Read a symbol
+
+Use `codelander mem slice legacy/rates.py apply_fee` to print the definition and its source location. Slice reuses the indexed ranges when the file hash matches and parses the current bytes otherwise. Missing or ambiguous definitions return an error. Files resolving outside the project are excluded.

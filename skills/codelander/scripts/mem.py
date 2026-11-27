@@ -239,6 +239,8 @@ def symbols_of(lines, lang):
 def index_file(root, rel):
     path = os.path.join(root, rel)
     try:
+        if os.path.commonpath([os.path.realpath(root), os.path.realpath(path)]) != os.path.realpath(root):
+            return None
         st = os.stat(path)
         if st.st_size > MAX_BYTES or not os.path.isfile(path):
             return None
@@ -246,6 +248,10 @@ def index_file(root, rel):
             data = fh.read()
     except OSError:
         return None
+    return parse_source(rel, st, data)
+
+
+def parse_source(rel, st, data):
     if b"\0" in data[:8192]:
         return None
     text = data.decode("utf-8", "replace")
@@ -254,7 +260,7 @@ def index_file(root, rel):
         lines.pop()
     lang = LANG.get(os.path.splitext(rel)[1].lower(), "")
     return {
-        "hash": file_hash(data), "mtime": int(st.st_mtime), "size": st.st_size,
+        "hash": file_hash(data), "mtime_ns": st.st_mtime_ns, "size": st.st_size,
         "lines": len(lines), "lang": lang, "summary": summarize(text, lang), "symbols": symbols_of(lines, lang),
     }
 
@@ -316,7 +322,7 @@ class Memory:
                 st = os.stat(os.path.join(self.root, rel))
             except OSError:
                 continue
-            if old and old["mtime"] == int(st.st_mtime) and old["size"] == st.st_size:
+            if old and old.get("mtime_ns") == st.st_mtime_ns and old["size"] == st.st_size:
                 continue
             entry = index_file(self.root, rel)
             if entry is None:
@@ -362,10 +368,35 @@ class Memory:
         if not e:
             return None
         try:
-            st = os.stat(os.path.join(self.root, rel))
+            path = os.path.join(self.root, rel)
+            if os.path.commonpath([os.path.realpath(self.root), os.path.realpath(path)]) != os.path.realpath(self.root):
+                return None
+            st = os.stat(path)
         except OSError:
             return None
-        return e if (e["mtime"] == int(st.st_mtime) and e["size"] == st.st_size) else None
+        return e if (e.get("mtime_ns") == st.st_mtime_ns and e["size"] == st.st_size) else None
+
+    def slice_symbol(self, path, symbol):
+        rel = self.rel(path)
+        if not rel or SKIP_FILES.search(rel):
+            raise SystemExit("choose a text file inside this project")
+        target = os.path.realpath(os.path.join(self.root, rel))
+        if os.path.commonpath([os.path.realpath(self.root), target]) != os.path.realpath(self.root):
+            raise SystemExit("file resolves outside this project")
+        with open(target, "rb") as source:
+            st = os.fstat(source.fileno())
+            data = source.read(MAX_BYTES + 1)
+        if len(data) > MAX_BYTES:
+            raise SystemExit("file exceeds the index size limit")
+        entry = self.load()["files"].get(rel)
+        if not entry or entry["hash"] != file_hash(data):
+            entry = parse_source(rel, st, data)
+        matches = [item for item in (entry or {}).get("symbols", []) if item[0] == symbol]
+        if len(matches) != 1:
+            raise SystemExit("expected one definition of %s in %s, found %d" % (symbol, rel, len(matches)))
+        _, _, start, end = matches[0]
+        lines = data.decode("utf-8", "replace").split("\n")
+        return "%s:%d-%d\n%s" % (rel, start, end, "\n".join(lines[start - 1:end]))
 
     def fresh_enough(self, max_age_s=120):
         """Cheap staleness check for `find`: True if the map was refreshed in
@@ -525,6 +556,9 @@ def main(argv=None):
     f.add_argument("--limit", type=int, default=8)
     s = sub.add_parser("show")
     s.add_argument("path")
+    section = sub.add_parser("slice")
+    section.add_argument("path")
+    section.add_argument("symbol")
     n = sub.add_parser("note")
     n.add_argument("path")
     n.add_argument("text", nargs="+")
@@ -551,6 +585,9 @@ def main(argv=None):
 
         shutil.rmtree(mem.dir, ignore_errors=True)
         print("forgot " + mem.root)
+        return 0
+    if a.cmd == "slice":
+        print(mem.slice_symbol(a.path, a.symbol))
         return 0
     if not mem.exists() or a.cmd == "refresh":
         r = mem.refresh()

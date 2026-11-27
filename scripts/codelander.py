@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """codelander: switch powers on and off, check your install, query memory.
 
+    codelander opus [prompt]        start Claude Code using the fixed Opus profile
     codelander status               which powers are on, and this project's memory
     codelander off <power|all>      turn a power off everywhere (on to undo)
     codelander mode full|ultra|off  default talking style for new sessions
@@ -144,6 +145,9 @@ def main(argv):
         print("mode: %s (new sessions; in a running session say 'codelander %s')" % (rest[0], rest[0]))
     elif cmd == "auto" and rest[:1] in (["on"], ["off"]):
         auto(rest[0] == "on", rest[1] if len(rest) > 1 else "haiku")
+    elif cmd == "opus":
+        from opus_profile import launch
+        return launch(rest, ROOT)
     elif cmd == "run":
         import ladder
 

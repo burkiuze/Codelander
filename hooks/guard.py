@@ -86,6 +86,8 @@ def main():
     if not lib.power_on("guard"):
         return
     payload = lib.read_input()
+    if lib.project_disabled(payload.get("cwd")):
+        return
     tool_name = payload.get("tool_name", "")
     tool_input = payload.get("tool_input", {}) or {}
     cwd = payload.get("cwd") or os.getcwd()

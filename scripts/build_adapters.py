@@ -59,10 +59,13 @@ def outputs():
     body = portable_body(body)
     desc = re.search(r"^description:\s*(.+)$", front, re.MULTILINE).group(1).strip()
     banner = "<!-- Generated from skills/codelander/SKILL.md by scripts/build_adapters.py. Do not edit. -->\n\n"
+    with open(os.path.join(os.path.dirname(SKILL), "project-rules.md"), encoding="utf-8") as rules:
+        native = "<!-- Generated from skills/codelander/project-rules.md -->\n\n" + rules.read()
     return {
+        os.path.join("adapters", "codex", "AGENTS.md"): native,
         os.path.join("adapters", "AGENTS.md"): banner + body,
         os.path.join("adapters", "cursor", "codelander.mdc"): (
-            "---\ndescription: %s\nalwaysApply: true\n---\n\n" % desc.split(". Use ")[0] + banner + body
+            "---\ndescription: %s\nalwaysApply: true\n---\n\n" % "Codelander project workflow and verification" + native
         ),
         os.path.join("adapters", "portable", "SKILL.md"): "---\n%s\n---\n\n" % front + body,
     }

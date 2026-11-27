@@ -1,72 +1,42 @@
-# Results
+# Codelander measurements
 
-## 2026-11-27 · pilot 2: Opus baseline vs Haiku + Codelander 0.4 rules, nine tasks
+## 0.6.0 fixed-model Opus profile
 
-**Setup.** The nine benchmark tasks (the six from pilot 1 plus three harder ones: a multi-file bug with three faults where the visible test exposes one, a TTL + LRU cache with tricky eviction rules, and a sliding-window rate limiter). One run per cell, each a fresh Claude Code subagent in its own copy of the repo, graded with hidden tests afterwards.
+Local hook replay on big-file-fee-bug, using the same project and the real test runner:
 
-- **Baseline:** Claude Opus 5.5, no Codelander.
-- **Haiku + Codelander:** Claude Haiku 5.5 following the 0.4 rules (adds the *contract* step: make every promise in the docstring of what you touch hold, and test each one), memory pre-built. Hooks not active (subagents don't load plugins).
+| Payload | Original bytes | Compact bytes |
+| --- | ---: | ---: |
+| Codelander session-start instructions and project summary | 5,948 | 1,109 |
+| Failed test run, stdout and stderr combined | 11,056 | 959 |
+| Passing reference run, stdout and stderr combined | 10,600 | 503 |
 
-| Task | Opus baseline: hidden · tokens · time | Haiku + Codelander: hidden · tokens · time |
-|---|---|---|
-| big-file-fee-bug | 3/4 · 70,262 · 25 s | **4/4** · 73,718 · 17 s |
-| csv-dedupe-latest | 6/6 · 71,388 · 40 s | 6/6 · 76,926 · 32 s |
-| invoice-rounding | 8/8 · 70,396 · 36 s | 8/8 · 75,837 · 28 s |
-| multi-file-route-length | 5/5 · 72,885 · 157 s | 5/5 · 78,008 · 38 s |
-| pagination-off-by-one | 11/11 · 68,556 · 16 s | 11/11 · 73,309 · 17 s |
-| parse-duration-spec | 4/4 · 68,971 · 19 s | 4/4 · 73,313 · 25 s |
-| retry-swallows-errors | 6/6 · 68,735 · 17 s | 6/6 · 73,493 · 20 s |
-| sliding-window-limiter | 6/6 · 68,889 · 25 s | 6/6 · 74,158 · 18 s |
-| ttl-lru-cache | 9/9 · 69,468 · 25 s | 9/9 · 79,848 · 37 s |
-| **Total** | **58/59 · 629,550 · 361 s** | **59/59 · 678,610 · 232 s** |
+The session comparison uses the previous full Codelander instructions as its baseline. Plain Opus carries no Codelander session instructions. The test comparison replays both logs as PostToolUse inputs. In Claude Code a failed tool call uses PostToolUseFailure and retains its normal output. The failing-log row measures the reducer in isolation. The test comparison uses the unmodified test output as its baseline. Both original logs were recovered byte for byte and the failure diagnostics reached the caller intact. Temporary path lengths affect byte counts. Reproduce with `python3 bench/measure_opus.py` and inspect [the captured measurements](evidence/opus-local.json).
 
-**Quality: Haiku + Codelander beat Opus, 59/59 vs 58/59.** The difference is the contract step: in `big-file-fee-bug` Haiku also fixed the second, untested bug (unknown region must raise `KeyError`), which Opus noticed and left alone. Behavioural cross-check: on the three new tasks the two sides' code was run on random inputs and compared, 120,000 limiter calls, 120,000 cache operations and 5,000 routes: zero differences (route lengths agree within 0.09 km; Opus used Earth radius 6371.0088 km, Haiku 6371.0).
+Live Opus usage, elapsed time, cost savings and task quality under this profile await a run with authenticated Claude Code. The previously reported 97.3% applies to the cross-model pilot below.
 
-**Cost (list-price estimate, 90% input / 10% output):** Opus ≈ $3.53, Haiku + Codelander ≈ $0.095 for all nine tasks: **97.3% cheaper**. Tokens were 7.8% higher. Time 36% lower.
+## 0.5.0 measurements
 
-No test tampering on either side.
+Measured locally with Python 3.12.14 on the bundled big-file-fee-bug project. Byte counts include the complete command output delivered to the caller.
 
-## 2026-11-27 · pilot 1: Opus baseline vs Haiku + Codelander 0.3 rules, six tasks
+| Operation | Full bytes | Returned bytes |
+| --- | ---: | ---: |
+| Read legacy/rates.py or select its apply_fee definition | 48,530 | 406 |
+| Return the failing visible test log or replay that log through the quiet runner | 11,056 | 1,192 |
 
-**Setup.** The six benchmark tasks, one run per cell, each run a fresh Claude Code subagent in its own copy of the task repo, graded afterwards with the hidden tests.
+The selected definition occupies lines 762–770. The symbol output includes the location and the source text. The quiet runner preserved exit status 1 and the failure summary. Temporary paths and unittest timings can change log sizes on another machine. These measurements cover the two payloads only. Installation, discovery, model reasoning and other turns are outside the byte counts.
 
-- **Baseline:** Claude Opus 5.5, no Codelander, the task prompt only.
-- **Haiku + Codelander:** Claude Haiku 5.5, told to read and follow `skills/codelander/SKILL.md`, with the project memory pre-built. The hooks (guard, read gate, proof gate) were **not** active: subagents don't load plugins.
+Run `python3 bench/measure_local.py` from the extracted directory. The [observed counters and source fingerprints](evidence/local.json) are included.
 
-| Task | Opus baseline: hidden tests · tokens · time | Haiku + Codelander: hidden tests · tokens · time |
-|---|---|---|
-| big-file-fee-bug | 3/4 · 70,262 · 25 s | 3/4 · 73,290 · 12 s |
-| csv-dedupe-latest | 6/6 · 71,388 · 40 s | 6/6 · 75,667 · 23 s |
-| invoice-rounding | 8/8 · 70,396 · 36 s | 8/8 · 75,074 · 22 s |
-| pagination-off-by-one | 11/11 · 68,556 · 15 s | 11/11 · 73,656 · 15 s |
-| parse-duration-spec | 4/4 · 68,971 · 19 s | 4/4 · 75,073 · 23 s |
-| retry-swallows-errors | 6/6 · 68,735 · 17 s | 6/6 · 73,553 · 15 s |
-| **Total** | **38/39 · 418,308 · 154 s** | **38/39 · 446,313 · 114 s** |
+## Fixture and release checks
 
-**Quality:** identical, 38 of 39 hidden tests on both sides. The one miss is the same on both: in `big-file-fee-bug` neither fixed the second bug (an unknown region should raise `KeyError`); both noticed it and reported it as out of scope.
+Across nine tasks the untouched projects passed 11 of 59 hidden checks. The supplied reference implementations passed all 59. Each reference solution passed its available visible checks. Run `python3 bench/selftest.py` to reproduce the [per-task counts](evidence/tasks.txt). The reference implementations are bundled fixtures.
 
-**Tokens:** Haiku + Codelander used 6.7% *more* tokens. Most of each run (~65k tokens) is the agent harness's own fixed prompt; reading the rules adds ~3k.
+## Nine-task Claude pilot from 0.4
 
-**Cost (estimate, not a bill):** at list prices Haiku 5.5 is $0.10 / $0.50 per million input / output tokens for prompts up to 100k tokens, Opus 5.5 is $4 / $20, and cache reads are $0.01 vs $0.20. With token counts within 7% of each other, the Haiku runs cost roughly **95–97% less**. Every prompt stayed under Haiku's 100k-token price tier; above it, Haiku's rates rise 5×, which still leaves it 8× cheaper than Opus.
+In the nine-task Claude pilot, the project maintainer reports a total cost of $3.53 for Opus 5.5 and $0.095 for Haiku 5.5 with Codelander rules. That is a **97.3% reduction in cost**. Each configuration ran once per task. Claude Code plugin hooks were inactive during this pilot. The maintainer confirmed both amounts; the ZIP contains the summary table only.
 
-**Time:** 26% less wall-clock in total.
+## Provider runs for 0.5
 
-### Earlier pilot: rules alone on the same model
+The attempted same-model Codex comparison stopped during CLI initialization with a read-only filesystem error. Neither arm returned usage. Cursor and Claude Code had no executable configured here. No live model cost, token reduction or model accuracy is reported for this release.
 
-Three tasks, Opus with vs without the Codelander rules, plus Codelander on Sonnet 5.5:
-
-| | Opus | Opus + Codelander | Sonnet + Codelander |
-|---|---|---|---|
-| Hidden tests | 15/16 | 15/16 | 15/16 |
-| Tokens | 210,385 | 217,526 (+3.4%) | 216,063 (+2.7%) |
-| Time | 83 s | 87 s | 39 s |
-
-The rules alone do not cut tokens on small tasks. The savings come from running a cheaper model with Codelander keeping it disciplined and verified.
-
-### What this does and doesn't show
-
-- **Shows:** on these six tasks, Haiku 5.5 following Codelander's rules matched Opus 5.5 on hidden tests, at a small fraction of the list-price cost.
-- **Doesn't show:** that this holds on hard, multi-file or ambiguous work. That's what Auto's escalation is for (`codelander run` climbs haiku → sonnet → opus when a rung can't prove it's done), and what `bench/run.py --conditions baseline,codelander-auto` with real `claude -p` runs should measure next.
-- n = 1 per cell. Token counts are the subagent totals reported by the harness, not billed amounts split by input, output and cache.
-
-Reproduce: `bench/README.md`.
+The earlier Claude pilot tables are preserved in [the 0.4 archive](PILOTS-v0.4.md). The paired Codex runner records the usage counters returned by the CLI; see [benchmark instructions](README.md).

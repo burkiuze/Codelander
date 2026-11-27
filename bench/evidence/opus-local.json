@@ -1,0 +1,21 @@
+{
+  "task": "big-file-fee-bug",
+  "full_session_bytes": 5948,
+  "compact_session_bytes": 1109,
+  "test_outputs": [
+    {
+      "state": "untouched",
+      "exit_code": 1,
+      "before_bytes": 11056,
+      "after_bytes": 959,
+      "exact_log_recovered": true
+    },
+    {
+      "state": "reference",
+      "exit_code": 0,
+      "before_bytes": 10600,
+      "after_bytes": 503,
+      "exact_log_recovered": true
+    }
+  ]
+}
