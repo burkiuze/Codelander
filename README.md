@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".claude-plugin/icon.png" width="120" alt="Codelander">
+  <img src="docs/codelander-hero.png" width="720" alt="Codelander">
 </p>
 
 <h1 align="center">Codelander</h1>
