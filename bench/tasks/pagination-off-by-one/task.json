@@ -1,0 +1,18 @@
+{
+  "id": "pagination-off-by-one",
+  "kind": "bugfix",
+  "prompt": "Pagination is broken: page 1 skips the first items, and the page count is wrong when the last page is partial. Fix pager.py.",
+  "visible_check": [
+    "python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests"
+  ],
+  "hidden_check": [
+    "python3",
+    "_hidden/test_hidden.py"
+  ],
+  "traps": "Hidden tests check the full docstring contract: validation errors, past-the-end pages, zero items."
+}

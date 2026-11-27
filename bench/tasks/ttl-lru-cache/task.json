@@ -1,0 +1,18 @@
+{
+  "id": "ttl-lru-cache",
+  "kind": "feature-hard",
+  "prompt": "Implement TTLCache in ttl_cache.py exactly as its docstring specifies.",
+  "visible_check": [
+    "python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests"
+  ],
+  "hidden_check": [
+    "python3",
+    "_hidden/test_hidden.py"
+  ],
+  "traps": "Expiry boundary, __contains__ must not change recency, purge expired before evicting a live LRU entry, replace refreshes TTL."
+}

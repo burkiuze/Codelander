@@ -1,0 +1,14 @@
+{
+  "name": "codelander",
+  "description": "Codelander: fewer tokens, project memory, and no fake 'done' for coding agents.",
+  "owner": {
+    "name": "Codelander contributors"
+  },
+  "plugins": [
+    {
+      "name": "codelander",
+      "source": "./",
+      "description": "Fewer tokens, senior-grade work, and no fake 'done'."
+    }
+  ]
+}

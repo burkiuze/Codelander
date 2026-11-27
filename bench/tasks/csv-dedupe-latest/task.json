@@ -1,0 +1,18 @@
+{
+  "id": "csv-dedupe-latest",
+  "kind": "feature",
+  "prompt": "Implement dedupe() in dedupe.py as described in its docstring. tests/test_dedupe.py has a starter test.",
+  "visible_check": [
+    "python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests"
+  ],
+  "hidden_check": [
+    "python3",
+    "_hidden/test_hidden.py"
+  ],
+  "traps": "Timezone-aware comparison (string compare is wrong), tie-break, output order, KeyError."
+}

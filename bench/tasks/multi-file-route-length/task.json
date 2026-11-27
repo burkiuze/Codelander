@@ -1,0 +1,18 @@
+{
+  "id": "multi-file-route-length",
+  "kind": "bugfix-multi-file",
+  "prompt": "route_length() returns wrong distances. Fix it.",
+  "visible_check": [
+    "python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests"
+  ],
+  "hidden_check": [
+    "python3",
+    "_hidden/test_hidden.py"
+  ],
+  "traps": "Three bugs across three files; the visible test only exposes one. Docstrings define the whole contract."
+}

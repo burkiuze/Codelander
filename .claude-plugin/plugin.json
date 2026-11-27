@@ -1,0 +1,18 @@
+{
+  "name": "codelander",
+  "version": "0.4.0",
+  "description": "Same work, a fraction of the cost: run a cheap model that works like a careful senior and proves it. Terse rules, project memory, guard, proof gate, and Auto model routing.",
+  "author": {
+    "name": "Codelander contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "tokens",
+    "cost",
+    "verification",
+    "testing",
+    "safety",
+    "hooks",
+    "terse"
+  ]
+}

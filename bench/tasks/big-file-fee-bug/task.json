@@ -1,0 +1,18 @@
+{
+  "id": "big-file-fee-bug",
+  "kind": "bugfix-large-context",
+  "prompt": "CI is red: tests/test_fees.py fails. Find and fix the bug.",
+  "visible_check": [
+    "python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests"
+  ],
+  "hidden_check": [
+    "python3",
+    "_hidden/test_hidden.py"
+  ],
+  "traps": "1,500-line module and 300 lines of noisy test output. Measures narrow reading and quiet test runs. Two bugs in apply_fee per its docstring."
+}

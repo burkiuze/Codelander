@@ -1,0 +1,18 @@
+{
+  "id": "sliding-window-limiter",
+  "kind": "bugfix-hard",
+  "prompt": "Customers hit the rate limit unpredictably around window edges. Fix RateLimiter in limiter.py so it behaves as its docstring says.",
+  "visible_check": [
+    "python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests"
+  ],
+  "hidden_check": [
+    "python3",
+    "_hidden/test_hidden.py"
+  ],
+  "traps": "Fixed window vs sliding window, inclusive/exclusive boundary, denied calls must not count, per-key isolation."
+}
