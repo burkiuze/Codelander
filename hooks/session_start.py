@@ -40,8 +40,8 @@ def memory_text(cwd):
 
 
 def rules_text(mode, memory=""):
-    if os.environ.get("CODELANDER_PROFILE") == "opus":
-        with open(os.path.join(SKILL_DIR, "opus.md"), encoding="utf-8") as fh:
+    if os.environ.get("CODELANDER_PROFILE") in ("lean", "opus"):
+        with open(os.path.join(SKILL_DIR, "lean.md"), encoding="utf-8") as fh:
             rules = fh.read().strip()
         if mode == "ultra":
             rules += "\nOnly tool calls and the final report."
@@ -75,6 +75,8 @@ def rules_text(mode, memory=""):
 def main():
     payload = lib.read_input()
     cwd = payload.get("cwd") or os.getcwd()
+    if payload.get("source") != "resume":
+        lib.reset_readcache(payload.get("session_id"))
     if lib.project_disabled(cwd):
         return
     mode = lib.style_mode()

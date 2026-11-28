@@ -80,10 +80,11 @@ install_cursor() {
   local dir="${DIR_ARG:-$PWD}/.cursor/rules"
   local rule="$dir/codelander.mdc" source="$REPO/adapters/cursor/codelander.mdc"
   if [[ -e "$rule" ]] && ! cmp -s "$source" "$rule"; then
-    # Recognize the previous shipped rule by its complete content hash.
+    # Recognize previously shipped rules (0.5, 0.6) by their complete content hash.
     local digest
     digest=$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$rule")
-    [[ "$digest" == "ee504e6082a3c7acfe803459f838ee44da6e6cb1110541ffbd95b16559b2f10c" ]] || die "Existing Cursor rule differs from the bundled version: $rule. Back it up or merge it manually."
+    [[ "$digest" == "ee504e6082a3c7acfe803459f838ee44da6e6cb1110541ffbd95b16559b2f10c" ||
+       "$digest" == "7d8758444eacf2ac092251232f0d3db8264c1b938a3ae64f3121acbf3084932c" ]] || die "Existing Cursor rule differs from the bundled version: $rule. Back it up or merge it manually."
   fi
   if [[ $UNINSTALL == 1 ]]; then rm -f "$rule"; say "Removed $rule"; return; fi
   mkdir -p "$dir"

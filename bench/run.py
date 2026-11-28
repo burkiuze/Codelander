@@ -60,15 +60,17 @@ def build_cmd(args, task, condition):
     if args.bare:
         cmd.append("--bare")
     if args.same_opus:
-        cmd += opus_profile.flags(args.model) + ["--effort", args.effort]
+        # Same model and effort on both arms; only the codelander arm gets the lean request shape.
+        if condition == "codelander":
+            cmd += opus_profile.flags(args.model) + ["--effort", args.effort]
+        else:
+            cmd += ["--model", opus_profile.model_id(args.model), "--effort", args.effort]
     elif args.model:
         cmd += ["--model", args.model]
     if args.max_budget_usd:
         cmd += ["--max-budget-usd", str(args.max_budget_usd)]
     if condition == "codelander":
         cmd += ["--plugin-dir", common.ROOT]
-        if args.same_opus:
-            cmd += opus_profile.output_hook(common.ROOT)
     elif condition == "codelander-prompt":
         cmd += ["--append-system-prompt-file", os.path.join(common.ROOT, "adapters", "AGENTS.md")]
     return cmd
@@ -126,7 +128,7 @@ def one_run(args, task, condition, i, out_dir):
         env = dict(os.environ, CODELANDER_HOME=os.path.join(tmp, "codelander-home"))  # fresh memory per run
         marker = os.path.join(env["CODELANDER_HOME"], "opus-active")
         if args.same_opus:
-            env.update(CODELANDER_PROFILE="opus", CODELANDER_BENCH_MARK_PROFILE="1", CODELANDER_MODE="full")
+            env.update(CODELANDER_PROFILE="lean", CODELANDER_BENCH_MARK_PROFILE="1", CODELANDER_MODE="full")
         started = time.time()
         if condition == "codelander-auto":
             check = " ".join(task["visible_check"]) if task.get("visible_check") else None
@@ -220,7 +222,8 @@ def main():
     ap.add_argument("--out", help="output dir (default bench/results/<timestamp>)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--dry-run", action="store_true", help="print the commands and exit")
-    ap.add_argument("--same-opus", action="store_true", help="paired fixed-Opus trials and quality checks")
+    ap.add_argument("--same-model", "--same-opus", dest="same_opus", action="store_true",
+                    help="paired same-model trials (lean profile vs plain) with quality checks")
     ap.add_argument("--effort", choices=("high", "xhigh", "max"), default="high",
                     help="identical effort on both same-Opus arms")
     args = ap.parse_args()
@@ -230,7 +233,7 @@ def main():
         except ValueError as exc:
             ap.error(str(exc))
         if args.conditions != "baseline,codelander" or args.runs < 1:
-            ap.error("--same-opus requires baseline,codelander and at least one repeat")
+            ap.error("--same-model requires baseline,codelander and at least one repeat")
         args.bare = True
 
     conditions = [c.strip() for c in args.conditions.split(",") if c.strip()]

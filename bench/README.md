@@ -93,3 +93,7 @@ The second command starts paid API calls with Claude Code's bare-mode authentica
 The report includes the CLI-reported USD totals across all trials, including unsolved tasks. Missing costs, unexpected models, failed execution or a missing profile-start marker invalidate the comparison. A positive verdict requires lower total cost and passing visible and hidden checks for every profile trial, with no detected test tampering, skipped hidden tests or false completion claims. Results describe these fixtures. Review individual cost, token and elapsed-time rows in results.jsonl.
 
 Claude Code reference: https://code.claude.com/docs/en/hooks#posttooluse and https://code.claude.com/docs/en/headless
+
+## Same-model replay (no API key needed)
+
+`python3 bench/replay.py` runs the real Claude Code against `bench/mockapi.py`, a local stand-in for the Messages API that plays a fixed script, so the model is identical in every arm. It records every request body, prices it with prompt caching, and grades every run with the hidden tests. Arms: `plain` (plain Claude Code), `mechanical` (same trajectory, lean profile), `lean` (lean profile, trajectory that follows its rules). Results go to `evidence/replay.json`; see RESULTS.md for what it does and does not measure.

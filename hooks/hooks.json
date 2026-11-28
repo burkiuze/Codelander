@@ -1,5 +1,5 @@
 {
-  "description": "Codelander: load rules and project memory at session start, guard destructive and test-faking actions, gate unverified 'done', keep the memory map current.",
+  "description": "Codelander: load rules and project memory at session start, guard destructive and test-faking actions, skip repeated reads, compact noisy output, gate unverified 'done', keep the memory map current.",
   "hooks": {
     "SessionStart": [
       {
@@ -25,6 +25,19 @@
             "command": "python3",
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"
+            ],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/quiet_wrap.py"
             ],
             "timeout": 10
           }
@@ -57,6 +70,19 @@
               "post"
             ],
             "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/compact_output.py"
+            ],
+            "timeout": 10
           }
         ]
       }

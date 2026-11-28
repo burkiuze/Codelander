@@ -22,9 +22,22 @@ class TestOpus(unittest.TestCase):
             opus_profile.launch(["fix invoice rounding"], ROOT)
             _, args, env = execute.call_args[0]
         self.assertEqual(args[args.index("--model") + 1], "claude-opus-5-5")
-        self.assertEqual(env["CODELANDER_PROFILE"], "opus")
+        self.assertEqual(env["CODELANDER_PROFILE"], "lean")
         self.assertEqual(args[-1], "fix invoice rounding")
-        self.assertIn("compact_output.py", args[args.index("--settings") + 1])
+        self.assertEqual(args[args.index("--tools") + 1], "Bash,Read,Edit,Write,Glob,Grep")
+        self.assertIn("--strict-mcp-config", args)
+        self.assertNotIn("--settings", args)
+
+    def test_launcher_takes_any_model_and_keeps_it(self):
+        for model in ("claude-sonnet-5-5", "claude-fable-5-2", "opus"):
+            cmd = opus_profile.command(["--model", model, "task"], ROOT)
+            self.assertEqual(cmd[cmd.index("--model") + 1], model)
+        with patch.dict(os.environ, {"CODELANDER_LEAN_TOOLS": "default", "CODELANDER_LEAN_MCP": "keep"}):
+            cmd = opus_profile.command([], ROOT)
+        self.assertNotIn("--tools", cmd)
+        self.assertNotIn("--strict-mcp-config", cmd)
+        with self.assertRaises(ValueError):
+            opus_profile.model_id("opus")
 
     def test_cli_to_launcher(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -34,15 +47,15 @@ class TestOpus(unittest.TestCase):
             env = dict(os.environ, PATH=tmp + os.pathsep + os.environ["PATH"])
             p = subprocess.run([sys.executable, os.path.join(ROOT, "scripts/codelander.py"), "opus"],
                                stdout=subprocess.PIPE, env=env, text=True, check=True)
-            self.assertEqual(p.stdout.strip(), "opus")
+            self.assertEqual(p.stdout.strip(), "lean")
 
     def test_recovery_and_exit_metadata(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = {"stdout": "progress\n" * 1400, "stderr": "AssertionError: tax\n", "exitCode": 1,
                    "isImage": False, "interrupted": False}
             payload = {"tool_name": "Bash", "tool_input": {"command": "pytest -q"}, "tool_response": out}
-            self.assertEqual(run_hook("compact_output.py", payload, CODELANDER_PROFILE="default"), (0, None))
-            _, hook = run_hook("compact_output.py", payload, CODELANDER_PROFILE="opus", TMPDIR=tmp)
+            self.assertEqual(run_hook("compact_output.py", payload, CODELANDER_COMPACT="off"), (0, None))
+            _, hook = run_hook("compact_output.py", payload, TMPDIR=tmp)
             new = hook["hookSpecificOutput"]["updatedToolOutput"]
             self.assertEqual(new["stderr"], out["stderr"])
             self.assertEqual(new["exitCode"], 1)
@@ -53,10 +66,10 @@ class TestOpus(unittest.TestCase):
     def test_no_rewrite_of_unrelated_commands_or_images(self):
         out = {"stdout": "ok\n" * 5000, "stderr": "", "isImage": True}
         data = {"tool_name": "Bash", "tool_input": {"command": "pytest"}, "tool_response": out}
-        self.assertEqual(run_hook("compact_output.py", data, CODELANDER_PROFILE="opus"), (0, None))
+        self.assertEqual(run_hook("compact_output.py", data), (0, None))
         out["isImage"] = False
         data["tool_input"]["command"] = "cat tests.py"
-        self.assertEqual(run_hook("compact_output.py", data, CODELANDER_PROFILE="opus"), (0, None))
+        self.assertEqual(run_hook("compact_output.py", data), (0, None))
 
     def test_pair_dry_run_pins_identical_settings(self):
         cmd = [sys.executable, os.path.join(ROOT, "bench/run.py"), "--same-opus", "--dry-run",
@@ -65,10 +78,12 @@ class TestOpus(unittest.TestCase):
         rows = [line for line in result.stdout.splitlines() if line.startswith("[")]
         self.assertEqual(len(rows), 2)
         for row in rows:
-            self.assertIn("--model claude-opus-5-5 --disallowedTools Agent --effort high", row)
+            self.assertIn("--model claude-opus-5-5", row)
+            self.assertIn("--effort high", row)
             self.assertIn("--bare", row)
-            self.assertEqual("--plugin-dir" in row, row.startswith("[codelander "))
-            self.assertEqual("compact_output.py" in row, row.startswith("[codelander "))
+            lean = row.startswith("[codelander ")
+            self.assertEqual("--plugin-dir" in row, lean)
+            self.assertEqual("--tools Bash,Read,Edit,Write,Glob,Grep" in row, lean)
 
     def test_pair_rejects_incomplete_contaminated_and_regressed_runs(self):
         model = opus_profile.DEFAULT_MODEL

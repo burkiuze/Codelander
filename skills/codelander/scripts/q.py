@@ -13,9 +13,11 @@ the agent still sees a failure as a failure.
 """
 
 import argparse
+import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07")
@@ -84,6 +86,7 @@ def main(argv=None):
     ap.add_argument("--max", type=int, default=60, help="max lines to print (default 60)")
     ap.add_argument("--tail", type=int, default=15, help="always keep this many final lines (default 15)")
     ap.add_argument("--timeout", type=int, default=900, help="seconds before the command is killed (default 900)")
+    ap.add_argument("--log", action="store_true", help="when output is reduced, keep the full output in a private log file")
     ap.add_argument("cmd", nargs=argparse.REMAINDER)
     args = ap.parse_args(argv)
     cmd = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd
@@ -106,7 +109,13 @@ def main(argv=None):
         code, raw = 127, "[q] command not found: %s" % exc.filename
     lines = clean(raw)
     shown = reduce(lines, args.max, args.tail)
-    sys.stdout.write("exit=%d lines=%d time=%.1fs\n" % (code, len(lines), time.time() - started))
+    where = ""
+    if args.log and shown != lines:
+        fd, path = tempfile.mkstemp(prefix="codelander-out-", suffix=".log")
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(raw.encode("utf-8"))
+        where = " full=%s" % path
+    sys.stdout.write("exit=%d lines=%d time=%.1fs%s\n" % (code, len(lines), time.time() - started, where))
     if shown:
         sys.stdout.write("\n".join(shown) + "\n")
     sys.stdout.flush()

@@ -1,0 +1,11 @@
+{
+  "name": "codelander",
+  "owner": {"name": "burkiuze"},
+  "plugins": [
+    {
+      "name": "codelander",
+      "source": "./",
+      "description": "Same model, smaller bill: terse rules, project memory, compacted tool output, read cache, guard and proof gate."
+    }
+  ]
+}

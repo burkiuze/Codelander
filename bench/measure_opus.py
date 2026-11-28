@@ -30,7 +30,7 @@ def main():
             msg = hook("session_start.py", data, profile_env)["hookSpecificOutput"]["additionalContext"]
             return len(msg.encode())
         full = size(env)
-        env["CODELANDER_PROFILE"] = "opus"
+        env["CODELANDER_PROFILE"] = "lean"
         short = size(env)
         results = []
         for label in ("untouched", "reference"):
@@ -46,7 +46,7 @@ def main():
             after = hook("compact_output.py", payload, env)["hookSpecificOutput"]["updatedToolOutput"]
             for key in ("stdout", "stderr"):
                 if before[key] != after[key]:
-                    path = after[key].splitlines()[0].split("Full test output: ", 1)[1].rsplit(" (read", 1)[0]
+                    path = after[key].splitlines()[0].split("Full output: ", 1)[1].rsplit(" (Read", 1)[0]
                     if Path(path).read_bytes() != before[key].encode():
                         raise RuntimeError("full log mismatch")
             if before["stderr"] != after["stderr"]:

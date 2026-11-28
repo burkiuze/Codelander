@@ -116,7 +116,7 @@ def cited_commands(message):
 
 
 def ran(cited, command):
-    a, b = norm(cited), norm(command)
+    a, b = norm(cited), norm(lib.unwrap(command))
     return bool(a) and (a in b or (len(b) >= 4 and b in a))
 
 

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """codelander: switch powers on and off, check your install, query memory.
 
-    codelander opus [prompt]        start Claude Code using the fixed Opus profile
+    codelander lean [--model ID] [prompt]
+                                    same model, smaller bill: start Claude Code on the model
+                                    you pick (default claude-opus-5-5) with the lean profile
+    codelander opus [prompt]        alias of lean on the default Opus model
     codelander status               which powers are on, and this project's memory
     codelander off <power|all>      turn a power off everywhere (on to undo)
     codelander mode full|ultra|off  default talking style for new sessions
@@ -9,9 +12,10 @@
     codelander run "<task>" [--check CMD] [--ladder haiku,sonnet,opus]
                                     headless: cheapest model first, climb until the check passes
     codelander mem <args...>        same as mem.py (find, show, note, refresh, ...)
+    codelander q -- <command>       run a command, print only failures, errors and the summary
     codelander doctor               check python, plugin files and memory folder
 
-Powers: style, memory, readgate, guard, gate. An env var (CODELANDER_GUARD=off,
+Powers: style, memory, readgate, readcache, compact, guard, gate. An env var (CODELANDER_GUARD=off,
 ...) always wins over these settings. A file named .codelander-off in a
 project root turns Codelander off for that project.
 """
@@ -145,7 +149,7 @@ def main(argv):
         print("mode: %s (new sessions; in a running session say 'codelander %s')" % (rest[0], rest[0]))
     elif cmd == "auto" and rest[:1] in (["on"], ["off"]):
         auto(rest[0] == "on", rest[1] if len(rest) > 1 else "haiku")
-    elif cmd == "opus":
+    elif cmd in ("lean", "opus"):
         from opus_profile import launch
         return launch(rest, ROOT)
     elif cmd == "run":
@@ -154,6 +158,11 @@ def main(argv):
         return ladder.main(rest)
     elif cmd == "mem":
         return mem.main(rest)
+    elif cmd == "q":
+        sys.path.insert(0, os.path.join(ROOT, "skills", "codelander", "scripts"))
+        import q
+
+        return q.main(rest)
     elif cmd == "doctor":
         return doctor()
     elif cmd == "version":

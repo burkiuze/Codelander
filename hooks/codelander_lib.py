@@ -51,6 +51,8 @@ POWERS = [
     ("readgate", "CODELANDER_READ_GATE", "Read gate: first whole-file read of a big mapped file gets the map instead"),
     ("guard", "CODELANDER_GUARD", "Guard: blocks catastrophic commands, asks before destructive ones, stops test tampering"),
     ("gate", "CODELANDER_GATE", "Proof gate: no 'done' without a check after the last edit"),
+    ("compact", "CODELANDER_COMPACT", "Compact output: long noisy Bash output shrinks to what matters; full log kept"),
+    ("readcache", "CODELANDER_READ_CACHE", "Read cache: re-reading an unchanged file range already in context is skipped"),
 ]
 POWER_ENV = {name: env for name, env, _ in POWERS}
 
@@ -61,6 +63,23 @@ def env_off(name):
 
 def config_path():
     return os.path.join(os.path.expanduser(os.environ.get("CODELANDER_HOME") or "~/.codelander"), "config.json")
+
+
+def readcache_path(session_id):
+    sid = re.sub(r"[^\w-]", "", session_id or "")[:80]
+    if not sid:
+        return None
+    return os.path.join(os.path.dirname(config_path()), "readcache", sid + ".json")
+
+
+def reset_readcache(session_id):
+    """Context was rebuilt (startup, /clear, compaction): earlier reads are gone."""
+    path = readcache_path(session_id)
+    if path:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
 
 
 def load_config():
@@ -390,7 +409,23 @@ VERIFY_RE = re.compile(
 )
 
 
+WRAP_RE = re.compile(r"^python3 (?:'[^']*q\.py'|\S*q\.py) --log -- bash -c (?P<arg>.+)$", re.DOTALL)
+
+
+def unwrap(command):
+    """The command the agent wrote, if Codelander's quiet wrapper rewrote it."""
+    m = WRAP_RE.match(command or "")
+    if not m:
+        return command
+    try:
+        parts = shlex.split(m.group("arg"))
+    except ValueError:
+        return command
+    return parts[0] if len(parts) == 1 else command
+
+
 def is_verification(command):
+    command = unwrap(command)
     return bool(command) and bool(VERIFY_RE.search(command))
 
 
