@@ -6,6 +6,7 @@
 #   ./install.sh codex [DIR]       append rules to DIR/AGENTS.md (default ~/.codex)
 #   ./install.sh agents [DIR]      append the rules to DIR/AGENTS.md (default: current dir)
 #   ./install.sh cursor [DIR]      add a Cursor rule to DIR/.cursor/rules (default: current dir)
+#   ./install.sh opencode [DIR]    OpenCode plugin into DIR/plugins (default ~/.config/opencode)
 #   ./install.sh cli               put the `codelander` command in ~/.local/bin
 #   ./install.sh all               claude + cli
 #   ./install.sh <target> --uninstall
@@ -80,16 +81,31 @@ install_cursor() {
   local dir="${DIR_ARG:-$PWD}/.cursor/rules"
   local rule="$dir/codelander.mdc" source="$REPO/adapters/cursor/codelander.mdc"
   if [[ -e "$rule" ]] && ! cmp -s "$source" "$rule"; then
-    # Recognize previously shipped rules (0.5, 0.6) by their complete content hash.
+    # Recognize previously shipped rules (0.5, 0.6, 0.7) by their complete content hash.
     local digest
     digest=$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$rule")
     [[ "$digest" == "ee504e6082a3c7acfe803459f838ee44da6e6cb1110541ffbd95b16559b2f10c" ||
-       "$digest" == "7d8758444eacf2ac092251232f0d3db8264c1b938a3ae64f3121acbf3084932c" ]] || die "Existing Cursor rule differs from the bundled version: $rule. Back it up or merge it manually."
+       "$digest" == "7d8758444eacf2ac092251232f0d3db8264c1b938a3ae64f3121acbf3084932c" ||
+       "$digest" == "b794373005ce75396a7b6df9d8189cfc6f9b0e9502375c0c0650a19759003936" ]] || die "Existing Cursor rule differs from the bundled version: $rule. Back it up or merge it manually."
   fi
   if [[ $UNINSTALL == 1 ]]; then rm -f "$rule"; say "Removed $rule"; return; fi
   mkdir -p "$dir"
   cp "$REPO/adapters/cursor/codelander.mdc" "$dir/codelander.mdc"
   say "Cursor rule installed: $dir/codelander.mdc"
+}
+
+install_opencode() {
+  local dir="${DIR_ARG:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode}/plugins"
+  local dst="$dir/codelander.js" src="$REPO/adapters/opencode/dist/codelander.js"
+  if [[ $UNINSTALL == 1 ]]; then rm -f "$dst"; say "Removed $dst"; return; fi
+  [[ -f "$src" ]] || die "missing $src (run scripts/build_adapters.py)"
+  if [[ -e "$dst" ]] && ! head -1 "$dst" | grep -q "Generated from adapters/opencode"; then
+    die "$dst exists and is not a Codelander file; not overwriting"
+  fi
+  mkdir -p "$dir"
+  cp "$src" "$dst"
+  say "Installed $dst. OpenCode loads it on the next start."
+  say "Headless runs with the proof gate: codelander oc -m opencode/glm-5.3-flash-free \"your task\""
 }
 
 install_cli() {
@@ -109,7 +125,8 @@ case "$TARGET" in
   codex) install_agents_file "${DIR_ARG:-$HOME/.codex}/AGENTS.md" adapters/codex/AGENTS.md ;;
   agents) install_agents_file "${DIR_ARG:-$PWD}/AGENTS.md" ;;
   cursor) install_cursor ;;
+  opencode) install_opencode ;;
   cli) install_cli ;;
   all) install_claude; install_cli ;;
-  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

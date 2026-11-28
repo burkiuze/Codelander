@@ -15,7 +15,7 @@ It does not swap your model for a cheaper one. It cuts what every request carrie
 | Lean rules | narration, directory listings the map answers, self-diffs, long reports, extra turns | yes |
 | Guard + proof gate | test tampering, fake greens, unverified "done" | enforced |
 
-## Measured (0.7.0)
+## Measured (Claude Code, 0.7.0 replay)
 
 Real Claude Code 2.1.332, real hooks, real tool output, the bundled 9 tasks; the model is a fixed script, so it is identical in every arm (see [bench/RESULTS.md](bench/RESULTS.md)):
 
@@ -24,6 +24,10 @@ Real Claude Code 2.1.332, real hooks, real tool output, the bundled 9 tasks; the
 - **32%** cheaper with no change in model behaviour at all (same trajectory, lean harness only).
 
 Savings grow with session length, repo size and how many MCP servers and skills your setup loads; they shrink when the model thinks a lot per turn (43–63% across 3,000–0 reasoning tokens per turn). Live-model numbers need your API key: `python3 bench/run.py --same-model --model claude-opus-5-5`.
+
+## OpenCode and free models (0.8.0)
+
+`./install.sh opencode` adds a plugin that makes a fast or free model (GLM-5.3 Flash, `opencode/glm-5.3-flash-free`) work with senior discipline: contract checklist before editing, compacted output (failing runs included), read cache, a local syntax check after every edit, and a proof gate that sends the agent back when it stops with unverified edits (at most 3 times; `codelander oc` does it headless). It cannot make a small model as smart as Opus; it removes the process mistakes small models make. Verified feature by feature in the real OpenCode; quality on a live free model is not measured yet: `python3 bench/opencode_bench.py live`. See [docs/opencode.md](docs/opencode.md).
 
 ## Install
 
@@ -42,4 +46,4 @@ GPT / Codex and other `AGENTS.md` agents: `./install.sh codex` (or `agents [DIR]
 
 ## Docs
 
-[docs/lean.md](docs/lean.md) (same-model profile) · [docs/enforcement.md](docs/enforcement.md) (guard, proof gate) · [docs/memory.md](docs/memory.md) · [bench/README.md](bench/README.md) · [CHANGELOG.md](CHANGELOG.md)
+[docs/lean.md](docs/lean.md) (same-model profile) · [docs/opencode.md](docs/opencode.md) (OpenCode, free models) · [docs/enforcement.md](docs/enforcement.md) (guard, proof gate) · [docs/memory.md](docs/memory.md) · [bench/README.md](bench/README.md) · [CHANGELOG.md](CHANGELOG.md)

@@ -19,7 +19,7 @@ You deliver results and the evidence for them, not effort.
 2. **Read the contract.** For every function or module you'll touch: its docstring, signature, the README section, the task. The contract is everything it promises, not just what the failing test checks.
 3. **Reproduce.** Run the failing test or a one-line repro first.
 4. **Fix the cause** with the repo's own style and libraries. When you change a function, make its whole contract hold: fix every broken promise in it, including ones the task didn't mention but its docstring states. Violations outside what you touched go in RISK.
-5. **Prove.** Turn the contract into checks: each documented behaviour, edge and error case gets a test or a repro you run. Then the module's tests, then build/type-check if cheap.
+5. **Prove.** Turn the contract into checks: each documented behaviour, edge and error case gets a test or a repro you run. Then the module's tests, then build/type-check if cheap. Regression tests: if an existing test already catches the bug, do not add a duplicate. If the fix also covers a critical edge case that no existing test catches, add one small permanent regression test, and show that it fails on the old code and passes after the fix.
 6. **Review your diff once** as a strict reviewer: does every contract line hold, every edge case, nothing unrelated changed?
 7. **Report.** The report block, nothing else.
 

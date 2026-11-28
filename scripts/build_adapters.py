@@ -53,6 +53,29 @@ def split_frontmatter(text):
     return m.group(1), m.group(2).lstrip()
 
 
+def opencode_bundle():
+    """One self-contained plugin file: OpenCode loads every file in plugins/ and calls every export."""
+    here = os.path.join(ROOT, "adapters", "opencode")
+    with open(os.path.join(here, "lib.js"), encoding="utf-8") as fh:
+        lib = fh.read()
+    with open(os.path.join(here, "codelander.js"), encoding="utf-8") as fh:
+        plugin = fh.read()
+    lib_imports = [l for l in lib.splitlines() if l.startswith("import ")]
+    lib_body = "\n".join(l for l in lib.splitlines() if not l.startswith("import ") and not l.startswith("//"))
+    lib_body = re.sub(r"^export (const|function) ", r"\1 ", lib_body, flags=re.MULTILINE)
+    head, rest = plugin.split("\nimport ", 1)
+    plugin_imports = ["import " + l for l in ("import " + rest).split("\nexport const Codelander", 1)[0][7:].split("\nimport ")]
+    plugin_imports = [l.strip() for l in plugin_imports if "./lib.js" not in l and l.strip()]
+    body = "export const Codelander" + plugin.split("export const Codelander", 1)[1]
+    names = {}
+    for line in lib_imports + plugin_imports:
+        m = re.match(r'import \{ (.+) \} from "(.+)"', line)
+        names.setdefault(m.group(2), set()).update(x.strip() for x in m.group(1).split(","))
+    imports = "\n".join('import { %s } from "%s"' % (", ".join(sorted(v)), k) for k, v in sorted(names.items()))
+    banner = "// Generated from adapters/opencode/{codelander,lib}.js by scripts/build_adapters.py. Do not edit.\n"
+    return banner + head.rstrip() + "\n\n" + imports + "\n" + lib_body.rstrip() + "\n\n" + body
+
+
 def outputs():
     with open(SKILL, encoding="utf-8") as fh:
         front, body = split_frontmatter(fh.read())
@@ -68,6 +91,7 @@ def outputs():
             "---\ndescription: %s\nalwaysApply: true\n---\n\n" % "Codelander project workflow and verification" + native
         ),
         os.path.join("adapters", "portable", "SKILL.md"): "---\n%s\n---\n\n" % front + body,
+        os.path.join("adapters", "opencode", "dist", "codelander.js"): opencode_bundle(),
     }
 
 

@@ -1,9 +1,17 @@
 {
   "name": "codelander",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Same model, smaller bill: terse rules, project memory, compacted tool output, read cache, guard and proof gate for coding agents.",
-  "author": {"name": "burkiuze"},
+  "author": {
+    "name": "burkiuze"
+  },
   "homepage": "https://github.com/burkiuze/codelander",
   "license": "MIT",
-  "keywords": ["tokens", "cost", "terse", "verification", "memory"]
+  "keywords": [
+    "tokens",
+    "cost",
+    "terse",
+    "verification",
+    "memory"
+  ]
 }

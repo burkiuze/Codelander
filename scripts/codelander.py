@@ -13,6 +13,7 @@
                                     headless: cheapest model first, climb until the check passes
     codelander mem <args...>        same as mem.py (find, show, note, refresh, ...)
     codelander q -- <command>       run a command, print only failures, errors and the summary
+    codelander oc [run args...]     headless `opencode run` with the Codelander proof gate
     codelander doctor               check python, plugin files and memory folder
 
 Powers: style, memory, readgate, readcache, compact, guard, gate. An env var (CODELANDER_GUARD=off,
@@ -158,6 +159,10 @@ def main(argv):
         return ladder.main(rest)
     elif cmd == "mem":
         return mem.main(rest)
+    elif cmd == "oc":
+        import opencode_run
+
+        return opencode_run.main(rest)
     elif cmd == "q":
         sys.path.insert(0, os.path.join(ROOT, "skills", "codelander", "scripts"))
         import q

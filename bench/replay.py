@@ -13,6 +13,8 @@ Arms
   mechanical  the same trajectory, Codelander lean profile (trimmed tool set,
               no foreign MCP, rules, memory, compact output, read cache). This
               part of the saving needs no change in the model's behaviour.
+  rules       no plugin and no lean flags, only the rules as a prompt (what Codex, Cursor and other
+              AGENTS.md agents get) and the lean trajectory, running checks through q.py itself
   lean        the lean profile and a trajectory that follows its rules (no
               listing the map already answers, ranges of big files, no
               narration, no self-diff, short report). Same reads of every
@@ -43,7 +45,7 @@ import mockapi  # noqa: E402
 sys.path.insert(0, os.path.join(common.ROOT, "scripts"))
 import opus_profile  # noqa: E402
 
-ARMS = ("plain", "mechanical", "lean")
+ARMS = ("plain", "mechanical", "lean", "rules")
 MODEL = opus_profile.DEFAULT_MODEL
 BIG = 300  # lines; matches the read gate default
 SENSITIVITY = (0, 300, 1000, 3000)  # reasoning tokens per turn
@@ -183,7 +185,8 @@ def plain_report(task, plan, check):
     return "\n".join(parts)
 
 
-def lean_script(task, work):
+def lean_script(task, work, quiet=False):
+    """quiet: no hooks (Codex, Cursor, ...): the agent runs checks through the quiet runner itself."""
     plan, tests = change_plan(task), tests_of(task)
     calls, greps = [], []
     for f in plan:
@@ -208,6 +211,8 @@ def lean_script(task, work):
         else:
             calls.append({"tool": "Read", "input": {"file_path": path, "offset": 1, "limit": 80}})
     check = check_cmd(task)
+    if quiet:
+        check = "python3 %s -- %s" % (os.path.join(common.ROOT, "skills", "codelander", "scripts", "q.py"), check)
     steps = []
     reproduce = {"tool": "Bash", "input": {"command": check}}
     if greps:  # line numbers of big files come from the search, so reads wait one turn
@@ -247,7 +252,8 @@ def run_arm(task, arm, args, keep_dir=None):
     try:
         work = os.path.join(tmp, "work")
         common.prepare(task, work)
-        script = lean_script(task, work) if arm == "lean" else plain_script(task, work)
+        script = (lean_script(task, work) if arm == "lean" else lean_script(task, work, quiet=True) if arm == "rules"
+                  else plain_script(task, work))
         log_path = os.path.join(tmp, "requests.jsonl")
         srv = mockapi.serve(script, log_path)
         port = srv.server_address[1]
@@ -262,6 +268,9 @@ def run_arm(task, arm, args, keep_dir=None):
                "--allowedTools", "Bash,Read,Edit,Write,Glob,Grep", "--max-turns", "40", "--no-session-persistence"]
         if arm == "plain":
             cmd += ["--model", MODEL]
+        elif arm == "rules":  # no plugin, no lean flags: rules as an appended prompt, like AGENTS.md elsewhere
+            cmd += ["--model", MODEL, "--append-system-prompt-file",
+                    os.path.join(common.ROOT, "adapters", "codex", "AGENTS.md")]
         else:
             cmd += ["--plugin-dir", common.ROOT] + opus_profile.flags(MODEL)
             env.update(CODELANDER_PROFILE="lean", CODELANDER_MODE="full")
@@ -339,28 +348,31 @@ def render(rows, args):
     by = {}
     for r in rows:
         by.setdefault(r["task"], {})[r["arm"]] = r
-    out = ["| Task | Plain $ | Mechanical $ | Lean $ | Lean saving | Hidden tests (plain / mech / lean) |",
-           "| --- | ---: | ---: | ---: | ---: | --- |"]
+    out = ["| Task | Plain $ | Mechanical $ | Rules only $ | Lean $ | Lean saving | Hidden tests (%s) |" % " / ".join(
+               a for a in ARMS),
+           "| --- | ---: | ---: | ---: | ---: | ---: | --- |"]
     tot = {a: 0.0 for a in ARMS}
     for task, arms in sorted(by.items()):
         cost = {a: arms[a]["requests"]["cost_cached_usd"] for a in ARMS if a in arms}
         for a in cost:
             tot[a] += cost[a]
         save = 1 - cost["lean"] / cost["plain"] if cost.get("plain") else 0
-        out.append("| %s | %.4f | %.4f | %.4f | %.0f%% | %s |" % (
-            task, cost.get("plain", 0), cost.get("mechanical", 0), cost.get("lean", 0), save * 100,
+        out.append("| %s | %.4f | %.4f | %.4f | %.4f | %.0f%% | %s |" % (
+            task, cost.get("plain", 0), cost.get("mechanical", 0), cost.get("rules", 0), cost.get("lean", 0), save * 100,
             " / ".join(arms[a]["hidden"] or "-" for a in ARMS if a in arms)))
     if tot["plain"]:
-        out.append("| **Total** | **%.4f** | **%.4f** | **%.4f** | **%.0f%%** | |" % (
-            tot["plain"], tot["mechanical"], tot["lean"], (1 - tot["lean"] / tot["plain"]) * 100))
+        out.append("| **Total** | **%.4f** | **%.4f** | **%.4f** | **%.4f** | **%.0f%%** | |" % (
+            tot["plain"], tot["mechanical"], tot["rules"], tot["lean"], (1 - tot["lean"] / tot["plain"]) * 100))
     unc = {a: sum(x[a]["requests"]["cost_uncached_usd"] for x in by.values() if a in x) for a in ARMS}
     ctx = {a: sum(x[a]["requests"]["last_context_tokens"] for x in by.values() if a in x) for a in ARMS}
     if unc["plain"]:
         out += ["", "Without prompt caching (cache expired, or a provider that caches less): plain $%.4f, "
-                "mechanical $%.4f, lean $%.4f, lean saving %.0f%%. Context at the final turn, summed over tasks: "
-                "plain %d, mechanical %d, lean %d tokens." % (
-                    unc["plain"], unc["mechanical"], unc["lean"], (1 - unc["lean"] / unc["plain"]) * 100,
-                    ctx["plain"], ctx["mechanical"], ctx["lean"])]
+                "mechanical $%.4f, rules only $%.4f, lean $%.4f; saving: rules only %.0f%%, lean %.0f%%. "
+                "With caching, rules only saves %.0f%%. Context at the final turn, summed over tasks: "
+                "plain %d, mechanical %d, rules only %d, lean %d tokens." % (
+                    unc["plain"], unc["mechanical"], unc["rules"], unc["lean"], (1 - unc["rules"] / unc["plain"]) * 100,
+                    (1 - unc["lean"] / unc["plain"]) * 100, (1 - tot["rules"] / tot["plain"]) * 100,
+                    ctx["plain"], ctx["mechanical"], ctx["rules"], ctx["lean"])]
     out += ["", "Saving of lean vs plain by assumed model reasoning per turn (same in both arms):", "",
             "| Reasoning tokens per turn | " + " | ".join(str(r) for r in SENSITIVITY) + " |",
             "| --- |" + " ---: |" * len(SENSITIVITY)]

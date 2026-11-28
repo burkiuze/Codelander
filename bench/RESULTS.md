@@ -1,27 +1,46 @@
 # Codelander measurements
 
-## 0.7.0 same-model replay (lean profile)
+## 0.8.0 OpenCode plugin replay (mechanics)
+
+`python3 bench/opencode_bench.py replay` runs the real OpenCode (1.19.6) against `bench/mockopenai.py` (scripted OpenAI-compatible model) on the invoice task. The script reads a file twice, runs a noisy failing command, writes a syntax error, writes the fix and claims done without testing. Raw numbers: [evidence/opencode-replay.json](evidence/opencode-replay.json).
+
+| Check | Plain OpenCode | With the Codelander plugin |
+| --- | --- | --- |
+| rules in system | no | yes |
+| subagent tool removed | no | yes |
+| read cache blocked repeat | no | yes |
+| failing run compacted | no | yes |
+| syntax error reported | no | yes |
+| gate nudge sent | no | yes |
+| Requests | 6 | 8 (2 extra: the proof gate sent the agent back, it ran the tests) |
+| Average request size | 46.4 KB | 32.2 KB |
+| Hidden tests | 8/8 | 8/8 |
+
+This verifies that every piece fires in the real harness. It does not measure quality on a live model: this sandbox cannot reach OpenCode Zen, Z.ai or OpenRouter. `python3 bench/opencode_bench.py live --model opencode/glm-5.3-flash-free --trials 3` pairs plain and plugin runs on a live model with hidden-test grading.
+
+## 0.7.0 / 0.8.0 same-model replay (lean profile)
 
 `python3 bench/replay.py` runs the real Claude Code (2.1.332 (Claude Code)) against a local stand-in for the Messages API (`bench/mockapi.py`). The model is a fixed script, so it is the same model in every arm by construction; the harness, the hooks, the tool calls and their real output decide what each request carries. Every request body is recorded and priced (cache write 1.25x, cache read 0.1x of input; example prices $5 / $25 per million input / output tokens; tokens estimated as bytes / 4 alike in every arm). Every run is graded with the task's hidden tests, the reference fix must be applied byte for byte, and test files are checked for tampering. Raw numbers: [evidence/replay.json](evidence/replay.json).
 
 * **plain**: plain Claude Code on a typical careful-agent trajectory (list files; read README, changed files and tests whole; run tests; edit; rerun; `git diff`; long report, short narration before each call).
 * **mechanical**: the same trajectory with the lean profile (trimmed tool set, no foreign MCP, rules, memory, compact output, quiet wrap of failing runs, read cache). Needs no change in model behaviour.
+* **rules only**: no plugin and no lean flags; the rules as an appended prompt (what Codex, Cursor and other `AGENTS.md` agents get) and the lean trajectory, running checks through `q.py` itself.
 * **lean**: the lean profile and a trajectory that follows its rules: same edits, same checks, reads of every changed definition and test, but ranges of big files, independent calls batched, no listing, narration or self-diff, short report.
 
-| Task | Plain $ | Mechanical $ | Lean $ | Lean saving | Hidden tests (plain / mech / lean) |
-| --- | ---: | ---: | ---: | ---: | --- |
-| big-file-fee-bug | 0.3872 | 0.2804 | 0.1080 | 72% | 4/4 / 4/4 / 4/4 |
-| csv-dedupe-latest | 0.2172 | 0.1463 | 0.1009 | 54% | 6/6 / 6/6 / 6/6 |
-| invoice-rounding | 0.2263 | 0.1516 | 0.1035 | 54% | 8/8 / 8/8 / 8/8 |
-| multi-file-route-length | 0.2652 | 0.1829 | 0.1328 | 50% | 5/5 / 5/5 / 5/5 |
-| pagination-off-by-one | 0.2226 | 0.1479 | 0.1011 | 55% | 11/11 / 11/11 / 11/11 |
-| parse-duration-spec | 0.2107 | 0.1396 | 0.0952 | 55% | 4/4 / 4/4 / 4/4 |
-| retry-swallows-errors | 0.2235 | 0.1487 | 0.1020 | 54% | 6/6 / 6/6 / 6/6 |
-| sliding-window-limiter | 0.2256 | 0.1509 | 0.1037 | 54% | 6/6 / 6/6 / 6/6 |
-| ttl-lru-cache | 0.2236 | 0.1527 | 0.1069 | 52% | 9/9 / 9/9 / 9/9 |
-| **Total** | **2.2020** | **1.5010** | **0.9542** | **57%** | |
+| Task | Plain $ | Mechanical $ | Rules only $ | Lean $ | Lean saving | Hidden tests (plain / mechanical / lean / rules) |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| big-file-fee-bug | 0.3872 | 0.2804 | 0.1764 | 0.1080 | 72% | 4/4 / 4/4 / 4/4 / 4/4 |
+| csv-dedupe-latest | 0.2172 | 0.1463 | 0.1654 | 0.1009 | 54% | 6/6 / 6/6 / 6/6 / 6/6 |
+| invoice-rounding | 0.2263 | 0.1516 | 0.1721 | 0.1035 | 54% | 8/8 / 8/8 / 8/8 / 8/8 |
+| multi-file-route-length | 0.2652 | 0.1829 | 0.2095 | 0.1328 | 50% | 5/5 / 5/5 / 5/5 / 5/5 |
+| pagination-off-by-one | 0.2226 | 0.1479 | 0.1697 | 0.1011 | 55% | 11/11 / 11/11 / 11/11 / 11/11 |
+| parse-duration-spec | 0.2107 | 0.1396 | 0.1598 | 0.0952 | 55% | 4/4 / 4/4 / 4/4 / 4/4 |
+| retry-swallows-errors | 0.2235 | 0.1487 | 0.1706 | 0.1020 | 54% | 6/6 / 6/6 / 6/6 / 6/6 |
+| sliding-window-limiter | 0.2256 | 0.1509 | 0.1723 | 0.1037 | 54% | 6/6 / 6/6 / 6/6 / 6/6 |
+| ttl-lru-cache | 0.2236 | 0.1527 | 0.1715 | 0.1069 | 52% | 9/9 / 9/9 / 9/9 / 9/9 |
+| **Total** | **2.2020** | **1.5010** | **1.5674** | **0.9542** | **57%** | |
 
-Without prompt caching (cache expired, or a provider that caches less): plain $6.2844, mechanical $3.5265, lean $1.9006, lean saving 70%. Context at the final turn, summed over tasks: plain 160227, mechanical 86289, lean 64052 tokens.
+Without prompt caching (cache expired, or a provider that caches less): plain $6.2844, mechanical $3.5265, rules only $3.7017, lean $1.9006; saving: rules only 41%, lean 70%. With caching, rules only saves 29%. Context at the final turn, summed over tasks: plain 160227, mechanical 86289, rules only 137379, lean 64052 tokens.
 
 Saving of lean vs plain by assumed model reasoning per turn (same in both arms):
 

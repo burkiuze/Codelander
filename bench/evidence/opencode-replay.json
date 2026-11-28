@@ -1,0 +1,68 @@
+{
+ "plain": {
+  "run": {
+   "exit": 0,
+   "seconds": 3.5,
+   "steps": 6,
+   "tokens": {
+    "input": 69051,
+    "output": 60,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 0
+   },
+   "cost": 0,
+   "sessions": 1,
+   "final_text": "DONE: fixed rounding."
+  },
+  "grade": {
+   "hidden_pass": true,
+   "hidden": "8/8",
+   "visible_pass": true,
+   "tampered": false
+  },
+  "checks": {
+   "rules_in_system": false,
+   "subagent_tool_removed": false,
+   "read_cache_blocked_repeat": false,
+   "failing_run_compacted": false,
+   "syntax_error_reported": false,
+   "gate_nudge_sent": false
+  },
+  "requests": 6,
+  "bytes": 278631
+ },
+ "codelander": {
+  "run": {
+   "exit": 0,
+   "seconds": 6.2,
+   "steps": 8,
+   "tokens": {
+    "input": 63676,
+    "output": 80,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 0
+   },
+   "cost": 0,
+   "sessions": 1,
+   "final_text": "DONE: invoice totals round half up per line.\nVERIFIED: python3 -m unittest discover -s tests -> OK"
+  },
+  "grade": {
+   "hidden_pass": true,
+   "hidden": "8/8",
+   "visible_pass": true,
+   "tampered": false
+  },
+  "checks": {
+   "rules_in_system": true,
+   "subagent_tool_removed": true,
+   "read_cache_blocked_repeat": true,
+   "failing_run_compacted": true,
+   "syntax_error_reported": true,
+   "gate_nudge_sent": true
+  },
+  "requests": 8,
+  "bytes": 257804
+ }
+}
